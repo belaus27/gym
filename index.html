@@ -31,7 +31,7 @@
   .blocktitle span{color:var(--mut)}
   .ex{background:var(--card); border:1px solid var(--line); border-radius:14px; margin-bottom:10px; overflow:hidden}
   .ex.done{opacity:.55; border-color:#1f5c38}
-  .exrow{padding:12px 14px; cursor:pointer}
+  .exrow{padding:12px 14px; cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent}
   .extop{display:flex; justify-content:space-between; gap:8px; align-items:baseline}
   .exname{font-size:14.5px; font-weight:600}
   .exname .num{color:var(--acc); margin-right:6px}
@@ -52,10 +52,10 @@
   .ttime{font-size:44px; font-weight:700; font-variant-numeric:tabular-nums; line-height:1.1; margin:2px 0 6px}
   .tsets{font-size:11.5px; color:var(--mut); margin-bottom:8px}
   .btnrow{display:flex; gap:8px; flex-wrap:wrap}
-  button.tbtn{border:0; border-radius:10px; padding:11px 16px; font-size:14px; font-weight:600; cursor:pointer; color:#08111f}
+  button.tbtn{border:0; border-radius:10px; padding:11px 16px; font-size:14px; font-weight:600; cursor:pointer; color:#08111f; touch-action:manipulation; -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent}
   .tbtn.go{background:var(--ok)} .tbtn.rest{background:var(--warn)}
   .tbtn.skip{background:#2c3a55; color:var(--txt)} .tbtn.reset{background:transparent; color:var(--mut); border:1px solid var(--line)}
-  .mainbtn{display:block; width:100%; margin:10px 14px; width:calc(100% - 28px); border:0; border-radius:10px; padding:12px; font-size:14px; font-weight:700; cursor:pointer; background:#243350; color:var(--txt)}
+  .mainbtn{display:block; width:100%; margin:10px 14px; width:calc(100% - 28px); border:0; border-radius:10px; padding:12px; font-size:14px; font-weight:700; cursor:pointer; background:#243350; color:var(--txt); touch-action:manipulation; -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent}
   .mainbtn.work{background:var(--ok); color:#08111f}
   .mainbtn:disabled{opacity:.4; cursor:default}
   .donecheck{color:var(--ok); font-size:12px; font-weight:700}
@@ -212,7 +212,7 @@ function render(){
   html += blockHtml("VUELTA A LA CALMA · 6–8 min", COOLDOWN, "cooldown");
   content.innerHTML = html;
   document.querySelectorAll(".exrow").forEach(r=>{
-    r.addEventListener("click", e=>{
+    const toggle = ()=>{
       const k = r.dataset.key;
       const box = r.parentElement.querySelector(".timerbox");
       const det = r.parentElement.querySelector(".detail");
@@ -226,7 +226,9 @@ function render(){
         openDetail = k;
         box.classList.add("on"); det.classList.add("open");
       }
-    });
+    };
+    r.addEventListener("click", e=>{ if(e.pointerType!==undefined && e.pointerType==="touch") return; toggle(); });
+    r.addEventListener("touchend", e=>{ e.preventDefault(); toggle(); });
   });
   document.querySelectorAll(".tbtn").forEach(b=>b.addEventListener("click", e=>e.stopPropagation()));
   document.querySelectorAll(".mainbtn").forEach(b=>b.addEventListener("click", e=>e.stopPropagation()));
@@ -278,13 +280,17 @@ function updateProgress(){
 }
 document.getElementById("dayTabs").innerHTML = DAYS.map((d,i)=>
   `<button class="daybtn ${i===activeDay?"active":""}" data-i="${i}"><b>${d.tab}</b><span class="mini">${d.name.split("·")[1].trim().split(" ").slice(0,2).join(" ")}</span></button>`).join("");
-document.querySelectorAll(".daybtn").forEach(b=>b.addEventListener("click", ()=>{
-  activeDay = +b.dataset.i;
-  document.querySelectorAll(".daybtn").forEach(x=>x.classList.remove("active"));
-  b.classList.add("active");
-  openDetail=null;
-  render();
-}));
+document.querySelectorAll(".daybtn").forEach(b=>{
+  const activate = ()=>{
+    activeDay = +b.dataset.i;
+    document.querySelectorAll(".daybtn").forEach(x=>x.classList.remove("active"));
+    b.classList.add("active");
+    openDetail=null;
+    render();
+  };
+  b.addEventListener("click", e=>{ if(e.pointerType!==undefined && e.pointerType==="touch") return; activate(); });
+  b.addEventListener("touchend", e=>{ e.preventDefault(); activate(); });
+});
 render();
 
 /* ============ TIMER ============ */
@@ -370,24 +376,35 @@ function findEx(key){
 </script>
 <script>
 /* ============ BOTONES ============ */
-document.addEventListener("click", e=>{
+function handleAction(e){
   const b = e.target.closest("button");
   if(!b) return;
   const act = b.dataset.act;
+  if(!act) return;
   const key = b.dataset.key;
   if(act==="start") startWork(key);
   if(act==="rest") startRest(key);
   if(act==="done") finishEx(key);
   if(act==="reset") { stopTimer(); delete state.done[key]; save(); render(); }
   if(act==="resetall"){ state.done={}; save(); render(); }
+}
+document.addEventListener("click", handleAction);
+/* iOS Safari: fallback por si el click sintético no llega */
+document.addEventListener("touchend", e=>{
+  const b = e.target.closest("button");
+  if(!b || !b.dataset.act) return;
+  e.preventDefault(); // evita el click sintético duplicado
+  handleAction(e);
 });
-document.getElementById("soundToggle").addEventListener("click", function(){
+document.getElementById("soundToggle").addEventListener("touchend", function(e){
+  e.preventDefault();
   state.sound = !state.sound;
   this.textContent = state.sound ? "🔔 Sonido: ON" : "🔇 Sonido: OFF";
   save();
 });
 document.getElementById("soundToggle").textContent = state.sound ? "🔔 Sonido: ON" : "🔔 Sonido: OFF";
-document.getElementById("resetAll").addEventListener("click", ()=>{
+document.getElementById("resetAll").addEventListener("touchend", e=>{
+  e.preventDefault();
   if(confirm("¿Reiniciar todo el progreso de la semana?")){ state.done={}; save(); render(); }
 });
 let sessionStart = Date.now();
